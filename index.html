@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Exámenes Tipo Test Proporcional</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        body {
+            background-color: #f4f7f6;
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 650px;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        h1 {
+            text-align: center;
+            color: #1f4e78;
+            font-size: 24px;
+            margin-top: 0;
+            margin-bottom: 5px;
+        }
+        .subtitle {
+            text-align: center;
+            color: #718096;
+            font-size: 14px;
+            margin-bottom: 25px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 6px;
+            font-weight: 600;
+            color: #4a5568;
+            font-size: 14px;
+        }
+        input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 2px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 16px;
+            transition: border-color 0.2s;
+        }
+        input:focus {
+            outline: none;
+            border-color: #3182ce;
+        }
+        button {
+            width: 100%;
+            background-color: #2f5597;
+            color: white;
+            border: none;
+            padding: 12px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 10px;
+            transition: background-color 0.2s;
+        }
+        button:hover {
+            background-color: #1f3a6d;
+        }
+        .results-section {
+            margin-top: 30px;
+            display: none;
+        }
+        .counter {
+            font-weight: bold;
+            color: #2d3748;
+            margin-bottom: 12px;
+            font-size: 15px;
+        }
+        .table-wrapper {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: center;
+        }
+        th, td {
+            padding: 10px;
+            font-size: 14px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+        th {
+            background-color: #366092;
+            color: white;
+            position: sticky;
+            top: 0;
+            font-weight: 600;
+        }
+        tr:hover {
+            background-color: #f7fafc;
+        }
+        .nota-badge {
+            background-color: #e2efda;
+            color: #375623;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+        .nota-bruta {
+            color: #718096;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Calculadora de Aprobados 📝</h1>
+    <div class="subtitle">Calcula de forma automática la proporción sobre base 10</div>
+    
+    <div class="form-group">
+        <label for="preguntas">Nº de preguntas totales del examen:</label>
+        <input type="number" id="preguntas" value="16">
+    </div>
+    
+    <div class="form-group">
+        <label for="suma">Puntos que SUMA cada acierto:</label>
+        <input type="number" id="suma" step="0.01" value="1">
+    </div>
+    
+    <div class="form-group">
+        <label for="resta">Puntos que RESTA cada fallo (en positivo):</label>
+        <input type="number" id="resta" step="0.01" value="0.75">
+    </div>
+    
+    <button onclick="calcular()">Calcular Combinaciones</button>
+    
+    <div class="results-section" id="resultsSection">
+        <div class="counter" id="contador">Combinaciones encontradas: 0</div>
+        <div class="table-wrapper">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Bien</th>
+                        <th>Mal</th>
+                        <th>En Blanco</th>
+                        <th>Nota Examen (Bruta)</th>
+                        <th>Nota Final (Sobre 10)</th>
+                    </tr>
+                </thead>
+                <tbody id="tablaCuerpo">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+function calcular() {
+    // 1. Obtener los valores introducidos
+    const numPreguntas = parseInt(document.getElementById('preguntas').value);
+    const sumaCorrecta = parseFloat(document.getElementById('suma').value);
+    const restaIncorrecta = Math.abs(parseFloat(document.getElementById('resta').value));
+    
+    const tablaCuerpo = document.getElementById('tablaCuerpo');
+    const resultsSection = document.getElementById('resultsSection');
+    const lblContador = document.getElementById('contador');
+    
+    // Ocultar resultados anteriores por seguridad antes de calcular
+    resultsSection.style.display = "none";
+    tablaCuerpo.innerHTML = "";
+    
+    // Validaciones para evitar bloqueos
+    if (isNaN(numPreguntas) || isNaN(sumaCorrecta) || isNaN(restaIncorrecta)) {
+        alert("Por favor, rellena todos los campos con números válidos.");
+        return;
+    }
+    if (numPreguntas <= 0 || sumaCorrecta <= 0) {
+        alert("El número de preguntas y los puntos por acierto deben ser mayores que 0.");
+        return;
+    }
+
+    // El puntaje máximo bruto posible del examen
+    const notaMaximaBruta = numPreguntas * sumaCorrecta;
+
+    let contador = 0;
+    let htmlFilas = "";
+
+    // 2. Calcular todas las combinaciones posibles
+    for (let bien = 0; bien <= numPreguntas; bien++) {
+        for (let mal = 0; mal <= (numPreguntas - bien); mal++) {
+            
+            let blanco = numPreguntas - bien - mal;
+            
+            // Nota acumulada en el examen
+            let notaBruta = (bien * sumaCorrecta) - (mal * restaIncorrecta);
+            if (notaBruta < 0) notaBruta = 0; 
+            
+            // REGLA DE TRES: Convertir la nota bruta a la escala de 0 a 10
+            let notaProporcional = (notaBruta * 10) / notaMaximaBruta;
+            
+            // 3. Filtrar: Solo nos interesan las que equivalen a un 5 o más en la nota final
+            if (notaProporcional >= 5.0) {
+                contador++;
+                htmlFilas += `
+                    <tr>
+                        <td><strong>${bien}</strong></td>
+                        <td>${mal}</td>
+                        <td>${blanco}</td>
+                        <td class="nota-bruta">${notaBruta.toFixed(2)} / ${notaMaximaBruta.toFixed(2)}</td>
+                        <td><span class="nota-badge">${notaProporcional.toFixed(2)}</span></td>
+                    </tr>
+                `;
+            }
+        }
+    }
+    
+    // 4. Mostrar los resultados
+    if (contador > 0) {
+        tablaCuerpo.innerHTML = htmlFilas;
+        lblContador.innerText = `Combinaciones encontradas para aprobar (Nota ≥ 5.00): ${contador}`;
+        resultsSection.style.display = "block";
+    } else {
+        alert("Con estos parámetros (mucho castigo por fallo o pocas preguntas) es imposible matemáticamente llegar a un 5.");
+    }
+}
+</script>
+
+</body>
+</html>
